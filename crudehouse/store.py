@@ -54,7 +54,12 @@ CREATE TABLE IF NOT EXISTS state (name TEXT PRIMARY KEY, value TEXT NOT NULL, at
 
 
 class Store:
-    def __init__(self, path: Path | str):
+    def __init__(self, path: Path | str, read_only: bool = False):
+        if read_only:  # used by the dashboard, which must never change anything
+            uri = Path(path).resolve().as_uri() + "?mode=ro"
+            self.db = sqlite3.connect(uri, uri=True, timeout=5)
+            self.db.row_factory = sqlite3.Row
+            return
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, timeout=30)
@@ -140,6 +145,10 @@ class Store:
 
     def last_decision(self) -> sqlite3.Row | None:
         return self.db.execute("SELECT * FROM decisions ORDER BY at DESC LIMIT 1").fetchone()
+
+    def recent_decisions(self, limit: int) -> list[sqlite3.Row]:
+        sql = "SELECT * FROM decisions ORDER BY at DESC LIMIT ?"
+        return self.db.execute(sql, (limit,)).fetchall()
 
     def save_decision(
         self, at: int, key: str, bar: int, close: float, version: int, action: str, reason: str

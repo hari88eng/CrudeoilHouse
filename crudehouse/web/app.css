@@ -1,0 +1,57 @@
+:root {
+  --bg: #f5f6fc; --card: #fff; --soft: #f0f1fa; --line: #e6e8f2;
+  --text: #1b1c3a; --muted: #5f6380; --accent: #5a48d6;
+  --up: #1f6feb; --down: #d32f45; --good: #0b8457; --bad: #d32f45; --warn: #a85d00;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #0b0d17; --card: #171a2a; --soft: #1f2337; --line: #292e43;
+  --text: #f4f5fa; --muted: #9aa0b6; --accent: #a99cff;
+  --up: #3b8cf0; --down: #ee4d5e; --good: #36c98f; --bad: #ff6b78; --warn: #f5b85b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 Inter, system-ui, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; align-items: center; gap: 12px 28px; flex-wrap: wrap; padding: 14px 24px; background: var(--card); border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; font-size: 16px; }
+.chip { font-size: 12px; font-weight: 600; color: var(--accent); background: var(--soft); padding: 3px 9px; border-radius: 99px; margin-left: 6px; }
+.price { display: flex; align-items: baseline; gap: 10px; }
+.price strong { font-size: 22px; }
+.right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.muted, .empty { color: var(--muted); }
+.good { color: var(--good); } .bad { color: var(--bad); }
+.health::before { content: "●"; margin-right: 6px; }
+.health.ok::before { color: var(--good); } .health.warn::before { color: var(--warn); }
+.banner { margin: 16px 24px 0; padding: 12px 16px; border-radius: 10px; background: var(--card); border: 1px solid var(--warn); }
+button { font: inherit; color: var(--text); background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(300px, 1fr); gap: 16px; padding: 16px 24px 32px; max-width: 1800px; margin: auto; }
+.tiles, .trades { grid-column: 1 / -1; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; min-width: 0; }
+h2 { font-size: 14px; font-weight: 600; } h3 { font-size: 13px; font-weight: 600; margin: 18px 0 8px; }
+.tile h2 { color: var(--muted); font-weight: 500; }
+.tile strong { display: block; font-size: 24px; line-height: 1.3; margin-top: 4px; }
+.tile p { color: var(--muted); font-size: 13px; }
+.num, td { font-variant-numeric: tabular-nums; }
+.head { display: flex; justify-content: space-between; align-items: center; }
+.switch { display: flex; gap: 4px; }
+.switch button { padding: 3px 10px; background: none; border-color: transparent; color: var(--muted); }
+.switch button[aria-pressed="true"] { background: var(--soft); color: var(--text); border-color: var(--line); font-weight: 600; }
+.readout { white-space: pre-wrap; color: var(--muted); font-size: 13px; min-height: 19px; margin: 6px 0; }
+.plot { height: 430px; } .plot.small { height: 230px; }
+.doing { margin: 8px 0 14px; font-size: 15px; }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; }
+dt { color: var(--muted); } dd { text-align: right; overflow-wrap: anywhere; }
+#decisions { list-style: none; padding: 0; max-height: 252px; overflow-y: auto; }
+#decisions li { padding: 8px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 44px 44px 1fr; gap: 8px; font-size: 13px; }
+#decisions .act { font-weight: 600; }
+.scroll { overflow-x: auto; margin-top: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--muted); font-weight: 500; white-space: nowrap; }
+th, td { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+td:nth-child(-n+7) { white-space: nowrap; }
+.n { text-align: right; }
+.trades .empty, .research .empty, .equity .empty { margin-top: 10px; }
+@media (max-width: 980px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px; } header { padding: 12px; } .right { margin-left: 0; } .plot { height: 340px; } }

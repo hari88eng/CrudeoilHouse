@@ -18,6 +18,9 @@ crudehouse = "crudehouse.cli:main"
 [tool.setuptools.packages.find]
 include = ["crudehouse*"]
 
+[tool.setuptools.package-data]
+crudehouse = ["web/*"]
+
 [tool.ruff]
 line-length = 100
 

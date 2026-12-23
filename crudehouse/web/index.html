@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrudeoilHouse</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <div class="brand">CrudeoilHouse <span class="chip">Paper trading</span></div>
+  <div class="price">
+    <span id="contract" class="muted">MCX crude oil</span>
+    <strong id="price">–</strong>
+    <span id="change"></span>
+  </div>
+  <div class="right">
+    <span id="health" class="health" role="status">Loading…</span>
+    <button id="theme" type="button">Dark</button>
+  </div>
+</header>
+<p id="error" class="banner" role="alert" hidden></p>
+<main>
+  <section class="tiles" aria-label="Results">
+    <div class="card tile"><h2>Today</h2><strong id="today">–</strong><p id="today-note">After charges</p></div>
+    <div class="card tile"><h2>All closed trades</h2><strong id="net">–</strong><p id="net-note"></p></div>
+    <div class="card tile"><h2>Open position</h2><strong id="position">–</strong><p id="position-note"></p></div>
+    <div class="card tile"><h2>Winning trades</h2><strong id="wins">–</strong><p id="wins-note"></p></div>
+    <div class="card tile"><h2>Worst drawdown</h2><strong id="drawdown">–</strong><p>Largest fall, closed trades</p></div>
+  </section>
+
+  <section class="card chart">
+    <div class="head">
+      <h2>Price and trades</h2>
+      <div id="minutes" class="switch" role="group" aria-label="Bar length">
+        <button type="button" data-m="1">1m</button><button type="button" data-m="5">5m</button><button type="button" data-m="15">15m</button><button type="button" data-m="60">1h</button>
+      </div>
+    </div>
+    <p id="readout" class="readout num"></p>
+    <div id="price-chart" class="plot"></div>
+  </section>
+
+  <section class="card agent">
+    <h2>Trading agent</h2>
+    <p id="doing" class="doing">–</p>
+    <dl id="rule"></dl>
+    <h3>Latest decisions</h3>
+    <ol id="decisions"></ol>
+  </section>
+
+  <section class="card equity">
+    <h2>Running profit, closed trades</h2>
+    <p id="equity-readout" class="readout num"></p>
+    <div id="equity-chart" class="plot small"></div>
+    <p id="equity-empty" class="empty">The line starts when the first trade closes.</p>
+  </section>
+
+  <section class="card research">
+    <h2>Research agent</h2>
+    <p class="empty">Not built yet. It will test new rules each night and list its results here.</p>
+    <h3>System</h3>
+    <dl id="system"></dl>
+  </section>
+
+  <section class="card trades">
+    <h2>Trades</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Opened</th><th>Closed</th><th>Side</th><th class="n">In</th><th class="n">Out</th><th class="n">Charges</th><th class="n">Net</th><th>Why it opened</th><th>Why it closed</th></tr></thead>
+      <tbody id="trades"></tbody>
+    </table></div>
+    <p id="trades-empty" class="empty">No trades yet.</p>
+  </section>
+</main>
+<script src="/lightweight-charts.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -26,6 +26,8 @@ class Settings:
     token: str = field(default="", repr=False)
     db_path: Path = Path("var/market.db")
     symbol: str = "CRUDEOIL"
+    dashboard_host: str = "127.0.0.1"
+    dashboard_port: int = 8050
     api_url: str = "https://api.upstox.com"
     assets_url: str = "https://assets.upstox.com/market-quote/instruments/exchange"
 
@@ -35,4 +37,6 @@ def load_settings(env_path: Path = Path(".env")) -> Settings:
     return Settings(
         token=env.get("UPSTOX_ANALYTICS_TOKEN", ""),
         db_path=Path(env.get("CRUDEHOUSE_DB", "var/market.db")),
+        dashboard_host=env.get("DASHBOARD_HOST", "127.0.0.1"),
+        dashboard_port=int(env.get("DASHBOARD_PORT", "8050")),
     )

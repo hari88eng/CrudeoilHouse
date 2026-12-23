@@ -10,6 +10,9 @@ An MCX crude oil hub that paper trades and improves itself. It never places a re
 4. **Dashboard.** One page with the live chart and trades, profit and loss, what each agent is
    doing, and how each version performed.
 
+The dashboard was built before the research agent, so the trading agent can be watched while it
+collects data.
+
 ## Settings
 
 - Fixed size of 1 lot of CRUDEOIL (100 barrels, so Rs 100 for every Rs 1 move).
