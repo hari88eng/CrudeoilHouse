@@ -1,4 +1,4 @@
-"""Command line: check, backfill, record, status, trades, replay, research, dashboard."""
+"""Command line: check, backfill, record, status, trades, replay, compare, research, dashboard."""
 
 from __future__ import annotations
 
@@ -15,12 +15,12 @@ from crudehouse.history import backfill, refresh_contracts
 from crudehouse.paper import Trade, summarize
 from crudehouse.recorder import Recorder
 from crudehouse.replay import replay
-from crudehouse.research import research
+from crudehouse.research import compare, research
 from crudehouse.store import Store
 from crudehouse.upstox.feed import messages
 from crudehouse.upstox.rest import UpstoxClient, UpstoxError
 
-COMMANDS = "check backfill record status trades replay research dashboard".split()
+COMMANDS = "check backfill record status trades replay compare research dashboard".split()
 
 
 def _ist(ts: float | None) -> str:
@@ -159,6 +159,9 @@ def main() -> None:
             store.set_state("research agent", f"problem: {type(exc).__name__}: {exc}", time.time())
             raise
         print("\n".join(lines))
+        sys.exit(0)
+    if command == "compare":
+        print("\n".join(compare(store, s.symbol, time.time())))
         sys.exit(0)
     if command == "replay":
         sys.exit(show_replay(s, store, args.days))

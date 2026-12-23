@@ -11,7 +11,7 @@ from crudehouse.upstox.rest import Candle
 IST_OFFSET_S = 19800  # bars line up with the Indian clock, so an hourly bar starts at 9:00
 
 
-RULES = ("breakout", "reversal", "average")
+RULES = ("breakout", "reversal", "average", "candles")
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,7 @@ class Params:
     reversal: the opposite, betting that the price comes back into the range.
     average:  buy while the average of the last quarter of the bars is above the average of all
               ``lookback`` bars, sell while it is below.
+    candles:  buy after ``lookback`` green bars in a row, sell after as many red ones.
     """
 
     bar_minutes: int = 15
@@ -37,6 +38,8 @@ class Params:
 
     def describe(self) -> str:
         start = f", from {self.start_hour}:00" if self.start_hour > 9 else ""
+        if self.rule == "candles":
+            return f"{self.lookback} green or red candles in a row, {self.bar_minutes} min{start}"
         name = {"breakout": "Breakout", "reversal": "Reversal", "average": "Average cross"}
         return f"{name[self.rule]}, {self.lookback} bars of {self.bar_minutes} min{start}"
 
@@ -75,8 +78,8 @@ def build_bars(candles: Iterable[Candle], params: Params) -> list[Candle]:
 
 
 def levels(bars: Sequence[Candle], params: Params) -> tuple[float, float] | None:
-    """The prices the next close is compared with: (buy, sell). An average rule has none."""
-    if params.rule == "average" or len(bars) < params.lookback:
+    """The prices the next close is compared with: (buy, sell). Some rules have none."""
+    if params.rule in ("average", "candles") or len(bars) < params.lookback:
         return None
     window = bars[-params.lookback :]
     high, low = max(b.high for b in window), min(b.low for b in window)
@@ -99,6 +102,13 @@ def decide(bars: Sequence[Candle], params: Params) -> Decision:
         return Decision(
             side, f"The {quick}-bar average {fast:.1f} is {word} the {len(closes)}-bar {slow:.1f}."
         )
+    if params.rule == "candles":
+        moves = [b.close - b.open for b in bars[-params.lookback :]]
+        if all(m > 0 for m in moves):
+            return Decision(1, f"The last {params.lookback} candles are green.")
+        if all(m < 0 for m in moves):
+            return Decision(-1, f"The last {params.lookback} candles are red.")
+        return Decision(None, f"The last {params.lookback} candles are not all one color.")
     before, close = bars[-params.lookback - 1 : -1], bars[-1].close
     high, low = max(b.high for b in before), min(b.low for b in before)
     trend = 1 if params.rule == "breakout" else -1

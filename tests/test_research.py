@@ -119,3 +119,12 @@ def test_too_little_data_is_reported(store):
 
 def test_grid_has_no_repeats():
     assert len(set(r.GRID)) == len(r.GRID) == 96
+
+
+def test_compare_shows_every_rule_and_changes_nothing(store):
+    fill(store, FIRST, 12)
+    before = list(store.db.iterdump())
+    lines = r.compare(store, "CRUDEOIL", session.opens_at(FIRST + timedelta(days=30)))
+    assert sum("candles in a row" in x for x in lines) == 4
+    assert sum("(in use)" in x for x in lines) == 1
+    assert list(store.db.iterdump()) == before
