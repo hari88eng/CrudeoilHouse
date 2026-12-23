@@ -20,6 +20,8 @@ from crudehouse.store import Store
 from crudehouse.upstox.feed import messages
 from crudehouse.upstox.rest import UpstoxClient, UpstoxError
 
+COMMANDS = "check backfill record status trades replay research dashboard".split()
+
 
 def _ist(ts: float | None) -> str:
     return datetime.fromtimestamp(ts, IST).strftime("%d %b %Y %H:%M") if ts else "-"
@@ -133,10 +135,7 @@ async def _run(command: str, s: Settings, store: Store) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="crudehouse", description=__doc__)
-    parser.add_argument(
-        "command",
-        choices=["check", "backfill", "record", "status", "trades", "replay", "dashboard"],
-    )
+    parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("--days", type=int, default=30, help="how far back to replay")
     args = parser.parse_args()
     command = args.command
