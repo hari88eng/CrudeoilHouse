@@ -22,7 +22,7 @@ from crudehouse.config import Settings
 from crudehouse.paper import Trade, summarize
 from crudehouse.replay import contract_for
 from crudehouse.store import Store
-from crudehouse.strategy import Params, build_bars
+from crudehouse.strategy import Params, build_bars, levels
 
 WEB = Path(__file__).parent / "web"
 FILES = {
@@ -53,6 +53,31 @@ def _mark(store: Store, t: Trade) -> float | None:
     return ((q["bid"] if t.side > 0 else q["ask"]) or q["ltp"]) if q else None
 
 
+def _research(store: Store) -> dict[str, Any]:
+    return {
+        "challengers": [
+            {
+                "id": r["id"],
+                "text": Params.from_json(r["params"]).describe(),
+                "status": r["status"],
+                "learned_through": r["learned_through"],
+                "training": json.loads(r["training"]),
+                "exam": json.loads(r["exam"]) if r["exam"] else None,
+            }
+            for r in store.challengers()[:12]
+        ],
+        "versions": [
+            {
+                "version": r["version"],
+                "text": Params.from_json(r["params"]).describe(),
+                "note": r["note"],
+                "active": bool(r["active"]),
+            }
+            for r in store.strategies()[:12]
+        ],
+    }
+
+
 def snapshot(store: Store, symbol: str, minutes: int, now: float) -> dict[str, Any]:
     """Everything the page shows, worked out from the database."""
     day = session.day_of(now)
@@ -63,7 +88,7 @@ def snapshot(store: Store, symbol: str, minutes: int, now: float) -> dict[str, A
 
     market: dict[str, Any] = {
         "key": None, "contract": None, "price": None, "price_at": None, "bid": None, "ask": None,
-        "previous_close": None, "bars": [], "buy_above": None, "sell_below": None,
+        "previous_close": None, "bars": [], "buy_at": None, "sell_at": None,
     }  # fmt: skip
     if contract:
         market |= {"key": contract.key, "contract": contract.trading_symbol}
@@ -74,9 +99,9 @@ def snapshot(store: Store, symbol: str, minutes: int, now: float) -> dict[str, A
         earlier = [c for c in candles if session.day_of(c.ts) < day]
         market["previous_close"] = earlier[-1].close if earlier else None
         done = [b for b in build_bars(candles, params) if b.ts + params.bar_s <= now]
-        if len(done) >= params.lookback:
-            market["buy_above"] = max(b.high for b in done[-params.lookback :])
-            market["sell_below"] = min(b.low for b in done[-params.lookback :])
+        edge = levels(done, params)
+        if edge:
+            market |= {"buy_at": edge[0], "sell_at": edge[1]}
         q = store.latest_quote(contract.key)
         if q:
             market |= {"price": q["ltp"], "price_at": q["received"]}
@@ -107,9 +132,8 @@ def snapshot(store: Store, symbol: str, minutes: int, now: float) -> dict[str, A
         },
         "equity": equity,
         "trades": rows[::-1][:200],
-        "strategy": {
-            "version": version, "bar_minutes": params.bar_minutes, "lookback": params.lookback,
-        },
+        "strategy": {"version": version, "rule": params.rule, "text": params.describe()},
+        "research": _research(store),
         "decisions": [dict(r) for r in store.recent_decisions(30)],
         "states": [dict(r) for r in store.states()],
     }  # fmt: skip

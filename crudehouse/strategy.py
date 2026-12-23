@@ -11,16 +11,34 @@ from crudehouse.upstox.rest import Candle
 IST_OFFSET_S = 19800  # bars line up with the Indian clock, so an hourly bar starts at 9:00
 
 
+RULES = ("breakout", "reversal", "average")
+
+
 @dataclass(frozen=True)
 class Params:
-    """Breakout rule: how long a bar is, and how many earlier bars it must break."""
+    """One version of the trading rule.
+
+    breakout: buy above the high of the last ``lookback`` bars, sell below their low.
+    reversal: the opposite, betting that the price comes back into the range.
+    average:  buy while the average of the last quarter of the bars is above the average of all
+              ``lookback`` bars, sell while it is below.
+    """
 
     bar_minutes: int = 15
     lookback: int = 20
+    rule: str = "breakout"
+    start_hour: int = 9  # IST; no decisions before this hour
 
     def __post_init__(self) -> None:
         if self.bar_minutes < 1 or self.lookback < 2:
             raise ValueError("bar_minutes must be at least 1 and lookback at least 2")
+        if self.rule not in RULES or not 0 <= self.start_hour <= 23:
+            raise ValueError("unknown rule or start hour")
+
+    def describe(self) -> str:
+        start = f", from {self.start_hour}:00" if self.start_hour > 9 else ""
+        name = {"breakout": "Breakout", "reversal": "Reversal", "average": "Average cross"}
+        return f"{name[self.rule]}, {self.lookback} bars of {self.bar_minutes} min{start}"
 
     @property
     def bar_s(self) -> int:
@@ -56,14 +74,36 @@ def build_bars(candles: Iterable[Candle], params: Params) -> list[Candle]:
     return out
 
 
+def levels(bars: Sequence[Candle], params: Params) -> tuple[float, float] | None:
+    """The prices the next close is compared with: (buy, sell). An average rule has none."""
+    if params.rule == "average" or len(bars) < params.lookback:
+        return None
+    window = bars[-params.lookback :]
+    high, low = max(b.high for b in window), min(b.low for b in window)
+    return (high, low) if params.rule == "breakout" else (low, high)
+
+
 def decide(bars: Sequence[Candle], params: Params) -> Decision:
-    """Judge the last bar, which must be finished, against the ``lookback`` bars before it."""
+    """Judge the last bar, which must be finished, against the bars before it."""
     if len(bars) <= params.lookback:
         return Decision(None, f"Waiting for {params.lookback + 1} bars; there are {len(bars)}.")
-    before = bars[-params.lookback - 1 : -1]
-    high, low, close = max(b.high for b in before), min(b.low for b in before), bars[-1].close
+    hour = (bars[-1].ts + params.bar_s + IST_OFFSET_S) // 3600 % 24
+    if hour < params.start_hour:
+        return Decision(None, f"This rule starts at {params.start_hour}:00.")
+    if params.rule == "average":
+        closes = [b.close for b in bars[-params.lookback :]]
+        quick = max(1, params.lookback // 4)
+        fast, slow = sum(closes[-quick:]) / quick, sum(closes) / len(closes)
+        side = 1 if fast > slow else -1 if fast < slow else None
+        word = {1: "above", -1: "below", None: "equal to"}[side]
+        return Decision(
+            side, f"The {quick}-bar average {fast:.1f} is {word} the {len(closes)}-bar {slow:.1f}."
+        )
+    before, close = bars[-params.lookback - 1 : -1], bars[-1].close
+    high, low = max(b.high for b in before), min(b.low for b in before)
+    trend = 1 if params.rule == "breakout" else -1
     if close > high:
-        return Decision(1, f"Close {close:g} is above the {params.lookback}-bar high {high:g}.")
+        return Decision(trend, f"Close {close:g} is above the {params.lookback}-bar high {high:g}.")
     if close < low:
-        return Decision(-1, f"Close {close:g} is below the {params.lookback}-bar low {low:g}.")
+        return Decision(-trend, f"Close {close:g} is below the {params.lookback}-bar low {low:g}.")
     return Decision(None, f"Close {close:g} is inside the range {low:g} to {high:g}.")

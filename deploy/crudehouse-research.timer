@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the CrudeoilHouse research agent after MCX closes
+
+[Timer]
+OnCalendar=Tue..Sat *-*-* 00:20:00 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

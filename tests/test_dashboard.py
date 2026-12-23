@@ -41,7 +41,7 @@ def test_numbers_on_the_page(path):
     assert d["today_net"] == position["net"]
     assert d["summary"]["net"] == closed["net"] == d["equity"][-1][1]
     m = d["market"]
-    assert (m["price"], m["previous_close"], m["buy_above"], m["sell_below"]) == (
+    assert (m["price"], m["previous_close"], m["buy_at"], m["sell_at"]) == (
         4989, 4990, 5000, 4990,
     )  # fmt: skip
     assert m["bars"][-1][:5] == [at(9, 45), 5000, 5000, 5000, 5000]
