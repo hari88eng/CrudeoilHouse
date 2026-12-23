@@ -6,6 +6,7 @@ import sqlite3
 import threading
 import urllib.error
 import urllib.request
+import zlib
 from contextlib import contextmanager
 
 import pytest
@@ -77,17 +78,75 @@ def get(url, headers=None):
         return e.code, e.read()
 
 
-def test_server(path, tmp_path):
+class Viewer:
+    """Reads the live stream the way a browser does."""
+
+    def __init__(self, url, headers=None):
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self.r = opener.open(urllib.request.Request(url, headers=headers or {}), timeout=10)
+
+    def next(self):
+        name = self.r.readline().decode().removeprefix("event: ").strip()
+        data = json.loads(self.r.readline().decode().removeprefix("data: "))
+        self.r.readline()
+        return name, data
+
+
+def test_pages(path):
     with running(path) as url:
         assert b"CrudeoilHouse" in get(url + "/")[1]
         for name in ("/app.js", "/app.css", "/lightweight-charts.js"):
             assert get(url + name)[0] == 200
-        status, body = get(url + "/api/state?minutes=5")
-        assert status == 200 and json.loads(body)["position"]["side"] == -1
-        assert b"secret" not in body
         packed = get(url + "/app.js", {"Accept-Encoding": "gzip"})[1]
         assert gzip.decompress(packed) == get(url + "/app.js")[1]
-        assert get(url + "/api/state?minutes=7")[0] == 400
+        assert get(url + "/api/live?minutes=7")[0] == 400
         assert get(url + "/../config.py")[0] == 404
-    with running(tmp_path / "missing.db") as url:
-        assert get(url + "/api/state")[0] == 503
+
+
+@pytest.fixture
+def fast(monkeypatch):
+    monkeypatch.setattr("crudehouse.dashboard.TICK_S", 0.02)
+    monkeypatch.setattr("crudehouse.dashboard.time.time", lambda: at(10))
+
+
+def test_live_stream_sends_all_then_only_changes(path, fast):
+    store = Store(path)
+    with running(path) as url:
+        v = Viewer(url + "/api/live?minutes=5")
+        name, first = v.next()
+        assert name == "state" and first["position"]["side"] == -1
+        assert "secret" not in json.dumps(first)
+        store.save_quote("K1", at(10, 0, 1), ltp=4980, bid=4979, ask=4981)
+        name, t = v.next()
+        assert name == "tick" and (t["price"], t["bid"], t["ask"]) == (4980, 4979, 4981)
+        assert t["position_net"] == pytest.approx(first["position"]["net"] + 900)
+        store.set_state("trading agent", "Something new.", at(10))
+        name, second = v.next()
+        assert name == "state" and second["states"][0]["value"] == "Something new."
+        v.r.close()
+
+
+def test_live_stream_can_be_compressed(path, fast):
+    with running(path) as url:
+        v = Viewer(url + "/api/live", {"Accept-Encoding": "gzip"})
+        text = zlib.decompressobj(31).decompress(v.r.read1(1 << 20))
+        assert text.startswith(b"event: state") and text.endswith(b"\n\n")
+        v.r.close()
+
+
+def test_live_stream_starts_once_there_is_something_to_show(tmp_path, fast):
+    with running(tmp_path / "new.db") as url:
+        v = Viewer(url + "/api/live")
+        assert v.next() == ("problem", "Nothing is recorded yet.")
+        Store(tmp_path / "new.db")
+        assert v.next()[0] == "state"
+        v.r.close()
+
+
+def test_viewers_are_limited(path, fast, monkeypatch):
+    monkeypatch.setattr("crudehouse.dashboard.Handler.viewers", threading.BoundedSemaphore(1))
+    with running(path) as url:
+        v = Viewer(url + "/api/live")
+        v.next()
+        assert get(url + "/api/live")[0] == 503
+        v.r.close()

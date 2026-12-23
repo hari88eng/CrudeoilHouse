@@ -2,10 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const LC = LightweightCharts;
 const IST = 19800; // the chart library shows UTC, so times are moved to Indian time
-// Free ngrok allows 20,000 requests a month, so the page asks less often through the internet.
-const LOCAL = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
-const REFRESH_MS = LOCAL ? 5000 : 30000;
-let minutes = 15, state = null, loading = false;
+let minutes = 15, state = null, stream = null;
 
 // ---------------------------------------------------------------- text
 const rupees = (v) => (v < 0 ? "−" : v > 0 ? "+" : "") + "₹" + Math.abs(Math.round(v)).toLocaleString("en-IN");
@@ -38,7 +35,7 @@ const candles = priceChart.addSeries(LC.CandlestickSeries, { priceFormat: { type
 const markers = LC.createSeriesMarkers(candles, []);
 const equityChart = LC.createChart($("equity-chart"), base);
 const equity = equityChart.addSeries(LC.LineSeries, { lineWidth: 2, lineType: LC.LineType.WithSteps, priceLineVisible: false, priceFormat: { type: "custom", minMove: 1, formatter: rupees } });
-let levels = [], zero = null, fitted = null;
+let levels = [], zero = null, fitted = null, hover = null;
 
 function paint() {
   const look = {
@@ -87,7 +84,7 @@ function drawCharts() {
     priceChart.timeScale().setVisibleLogicalRange({ from: m.bars.length - 120, to: m.bars.length + 4 });
     equityChart.timeScale().fitContent();
   }
-  readPrice();
+  readPrice(hover);
   readEquity();
 }
 
@@ -99,7 +96,7 @@ function readEquity(p) {
   const d = (p && p.seriesData.get(equity)) || equity.data().at(-1);
   $("equity-readout").textContent = d ? `${stamp(d.time - IST)}   ${rupees(d.value)}` : "";
 }
-priceChart.subscribeCrosshairMove(readPrice);
+priceChart.subscribeCrosshairMove((p) => { hover = p.time ? p : null; readPrice(hover); });
 equityChart.subscribeCrosshairMove(readEquity);
 
 // ---------------------------------------------------------------- page
@@ -112,16 +109,23 @@ function health(s) {
   return ["ok", "Live"];
 }
 
-function show(s) {
+function showHealth(s) {
+  if (!$("error").hidden) return;
+  const [cls, text] = health(s);
+  $("health").className = `health ${cls}`;
+  $("health").textContent = text;
+}
+
+// The parts that move with every price.
+function showLive(s) {
   const m = s.market, t = s.summary, p = s.position;
   $("contract").textContent = m.contract || "MCX crude oil";
   $("price").textContent = price(m.price);
   const move = m.price != null && m.previous_close != null ? m.price - m.previous_close : null;
   $("change").textContent = move == null ? "" : `${move < 0 ? "−" : "+"}${price(Math.abs(move))} (${((100 * Math.abs(move)) / m.previous_close).toFixed(2)}%)`;
   $("change").className = move == null ? "" : move < 0 ? "bad" : "good";
-  const [cls, text] = health(s);
-  $("health").className = `health ${cls}`;
-  $("health").textContent = text;
+  s.now = Date.now() / 1000;
+  showHealth(s);
   document.title = m.price != null ? `${price(m.price)} · CrudeoilHouse` : "CrudeoilHouse";
 
   money($("today"), s.today_net);
@@ -130,6 +134,13 @@ function show(s) {
   $("net-note").textContent = `After ${plain(t.costs)} charges`;
   $("position").textContent = p ? `${sideName(p.side)} at ${price(p.entry_price)}` : "None";
   $("position-note").textContent = p ? `${p.net == null ? "" : rupees(p.net) + " now, "}since ${stamp(p.entry_ts)}` : "1 lot when it trades";
+  $("quote").textContent = `${price(m.bid)} / ${price(m.ask)}`;
+  const open = $("open-net");
+  if (open && p) money(open, p.net);
+}
+
+function show(s) {
+  const m = s.market, t = s.summary;
   $("wins").textContent = t.trades ? `${Math.round((100 * t.wins) / t.trades)}%` : "–";
   $("wins-note").textContent = `${t.wins} of ${t.trades} closed`;
   $("drawdown").textContent = t.trades ? plain(t.worst_drawdown) : "–";
@@ -141,8 +152,9 @@ function show(s) {
     ["Breakout of", `${s.strategy.lookback} bars of ${s.strategy.bar_minutes} min`],
     ["Buys above", price(m.buy_above)],
     ["Sells below", price(m.sell_below)],
-    ["Bid / ask", `${price(m.bid)} / ${price(m.ask)}`],
+    ["Bid / ask", ""],
   ]);
+  $("rule").lastElementChild.id = "quote";
   $("decisions").replaceChildren(...s.decisions.map((d) => {
     const li = el("li");
     li.append(el("span", clock(d.at), "muted num"), el("span", d.action[0].toUpperCase() + d.action.slice(1), "act"), el("span", d.reason));
@@ -154,6 +166,7 @@ function show(s) {
   $("trades").replaceChildren(...s.trades.map((x) => {
     const tr = el("tr"), net = el("td", null, "n");
     money(net, x.net);
+    if (!x.exit_ts) net.id = "open-net";
     tr.append(
       el("td", stamp(x.entry_ts)), el("td", x.exit_ts ? stamp(x.exit_ts) : "Open"), el("td", sideName(x.side)),
       el("td", price(x.entry_price), "n"), el("td", price(x.exit_price), "n"), el("td", plain(x.costs), "n"),
@@ -161,34 +174,55 @@ function show(s) {
     );
     return tr;
   }));
+  showLive(s);
   drawCharts();
 }
 
-async function refresh() {
-  if (loading) return;
-  loading = true;
-  const asked = minutes;
-  let error = "";
-  try {
-    const r = await fetch(`/api/state?minutes=${asked}`);
-    const data = await r.json();
-    if (!r.ok) error = data.error;
-    else if (asked === minutes) show((state = data));
-  } catch {
-    error = "The dashboard server is not answering. Numbers below may be old.";
+function showTick(t) {
+  const m = state.market, p = state.position;
+  Object.assign(m, { price: t.price, price_at: t.price_at, bid: t.bid, ask: t.ask });
+  if (p && t.position_net != null) {
+    state.today_net += t.position_net - (p.net || 0);
+    p.net = t.position_net;
   }
-  loading = false;
-  $("error").hidden = !error;
-  $("error").textContent = error;
-  if (error) { $("health").className = "health warn"; $("health").textContent = "Not updating"; }
-  if (asked !== minutes) refresh();
+  if (t.price != null) {
+    const start = Math.floor((t.price_at + IST) / (minutes * 60)) * minutes * 60 - IST;
+    let b = m.bars.at(-1);
+    if (!b || start > b[0]) m.bars.push((b = [start, t.price, t.price, t.price, t.price, 0]));
+    if (start === b[0]) {
+      b[2] = Math.max(b[2], t.price); b[3] = Math.min(b[3], t.price); b[4] = t.price;
+      candles.update({ time: b[0] + IST, open: b[1], high: b[2], low: b[3], close: b[4] });
+      readPrice(hover);
+    }
+  }
+  showLive(state);
+}
+
+function problem(text) {
+  $("error").hidden = !text;
+  $("error").textContent = text;
+  if (text) { $("health").className = "health warn"; $("health").textContent = "Not updating"; }
+}
+
+// One request stays open and the server sends every change through it.
+function connect() {
+  if (stream) stream.close();
+  stream = new EventSource(`/api/live?minutes=${minutes}`);
+  const on = (name, act) => stream.addEventListener(name, (e) => act(JSON.parse(e.data)));
+  on("state", (d) => { problem(""); show((state = d)); });
+  on("tick", (d) => { if (state) showTick(d); });
+  on("problem", problem);
+  stream.onerror = () => {
+    problem("Lost the connection to the dashboard. Trying again. Numbers below may be old.");
+    if (stream.readyState === EventSource.CLOSED) { stream = null; setTimeout(() => { if (!stream && !document.hidden) connect(); }, 10000); }
+  };
 }
 
 function choose(m) {
   minutes = m;
   for (const b of $("minutes").children) b.setAttribute("aria-pressed", String(+b.dataset.m === m));
 }
-$("minutes").addEventListener("click", (e) => { if (e.target.dataset.m) { choose(+e.target.dataset.m); refresh(); } });
+$("minutes").addEventListener("click", (e) => { if (e.target.dataset.m) { choose(+e.target.dataset.m); connect(); } });
 function theme(name) {
   document.documentElement.dataset.theme = name;
   $("theme").textContent = name === "dark" ? "Light" : "Dark";
@@ -198,7 +232,9 @@ function theme(name) {
 $("theme").addEventListener("click", () => theme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 theme(localStorage.getItem("theme") || "light");
 choose(15);
-refresh();
-// A tab nobody is looking at makes no requests; it catches up when it is opened again.
-setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+connect();
+// A hidden tab disconnects, which saves data, and catches up when it is opened again.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { stream.close(); stream = null; } else if (!stream) connect();
+});
+setInterval(() => { if (state) { state.now = Date.now() / 1000; showHealth(state); } }, 10000);

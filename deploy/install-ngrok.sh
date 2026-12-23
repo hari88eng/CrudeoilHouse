@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Put the dashboard on your ngrok address, behind a password. Run as your normal user.
+# Put the dashboard on your ngrok address. It has no login: anyone with the link can view it. Run as your normal user.
 # Usage: deploy/install-ngrok.sh your-name.ngrok-free.dev
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,26 +16,11 @@ if systemctl is-active --quiet trading-ngrok; then
 fi
 port="$(sed -n 's/^DASHBOARD_PORT=//p' .env 2>/dev/null | tail -1 || true)"
 
-policy=var/ngrok-policy.yml
-mkdir -p var
-if [ ! -f "$policy" ]; then
-  password="$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
-  (umask 077 && cat >"$policy") <<EOF
-on_http_request:
-  - actions:
-      - type: basic-auth
-        config:
-          realm: CrudeoilHouse
-          credentials:
-            - "crude:$password"
-EOF
-fi
-
 sed -e "s|@USER@|$(id -un)|" -e "s|@REPO@|$PWD|" -e "s|@NGROK@|$ngrok|" \
   -e "s|@PORT@|${port:-8050}|" -e "s|@DOMAIN@|$domain|" deploy/crudehouse-ngrok.service.in |
   sudo tee /etc/systemd/system/crudehouse-ngrok.service >/dev/null
 sudo systemctl daemon-reload
 sudo systemctl enable crudehouse-ngrok
 sudo systemctl restart crudehouse-ngrok
+rm -f var/ngrok-policy.yml # left by an earlier version that used a password
 echo "Open https://$domain"
-sed -n 's/^ *- "\(crude\):\(.*\)"$/User name: \1\nPassword:  \2/p' "$policy"
