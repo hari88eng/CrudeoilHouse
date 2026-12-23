@@ -1,7 +1,7 @@
 # CrudeoilHouse
 
 MCX crude oil paper trading hub on free Upstox data. **Paper only: there is no order code.**
-The plan is in [docs/PLAN.md](docs/PLAN.md). Steps 1 (data) and 2 (trading agent) are built.
+The plan is in [docs/PLAN.md](docs/PLAN.md). The data, the trading agent and the dashboard are built. The research agent is next.
 
 ## Set up (Ubuntu, Python 3.11 or newer)
 
@@ -23,11 +23,17 @@ The plan is in [docs/PLAN.md](docs/PLAN.md). Steps 1 (data) and 2 (trading agent
    .venv/bin/crudehouse check
    ```
 
-4. If all is good, start recording now and on every boot:
+4. If all is good, start recording, paper trading and the dashboard, now and on every boot:
 
    ```bash
    ./deploy/install.sh
    ```
+
+5. Open <http://127.0.0.1:8050> on the same machine.
+
+To open the dashboard from other devices at home, set `DASHBOARD_HOST=0.0.0.0` in `.env`, run
+`./deploy/install.sh` again and use the machine's own address, for example `http://192.168.1.20:8050`.
+The page is read-only but has no login, so do not expose it to the internet.
 
 ## Commands
 
@@ -39,8 +45,9 @@ The plan is in [docs/PLAN.md](docs/PLAN.md). Steps 1 (data) and 2 (trading agent
 | `crudehouse status` | Shows what is stored and whether anything has a problem, and what the agent is doing |
 | `crudehouse trades` | Lists every paper trade with its reasons, and the total result |
 | `crudehouse replay --days 30` | Shows what the current rule would have done on stored prices |
+| `crudehouse dashboard` | Serves the dashboard (its own service runs this) |
 
-Logs: `journalctl -u crudehouse-recorder -f`. Data is in `var/market.db`; back up that file, because
+Logs: `journalctl -u crudehouse-recorder -u crudehouse-dashboard -f`. Data is in `var/market.db`; back up that file, because
 expired contracts and past quotes cannot be downloaded again.
 
 To update: `git pull && ./deploy/install.sh`.

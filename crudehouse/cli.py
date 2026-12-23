@@ -1,4 +1,4 @@
-"""Command line: check, backfill, record, status, trades, replay."""
+"""Command line: check, backfill, record, status, trades, replay, dashboard."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import time
 from datetime import date, datetime, timedelta
 
 from crudehouse.config import IST, Settings, load_settings
+from crudehouse.dashboard import serve
 from crudehouse.history import backfill, refresh_contracts
 from crudehouse.paper import Trade, summarize
 from crudehouse.recorder import Recorder
@@ -132,7 +133,8 @@ async def _run(command: str, s: Settings, store: Store) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="crudehouse", description=__doc__)
     parser.add_argument(
-        "command", choices=["check", "backfill", "record", "status", "trades", "replay"]
+        "command",
+        choices=["check", "backfill", "record", "status", "trades", "replay", "dashboard"],
     )
     parser.add_argument("--days", type=int, default=30, help="how far back to replay")
     args = parser.parse_args()
@@ -140,6 +142,11 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     s = load_settings()
+    if command == "dashboard":
+        try:
+            sys.exit(serve(s))
+        except KeyboardInterrupt:
+            sys.exit(130)
     store = Store(s.db_path)
     if command == "status":
         sys.exit(status(store))

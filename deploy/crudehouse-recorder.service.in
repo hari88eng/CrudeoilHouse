@@ -1,5 +1,5 @@
 [Unit]
-Description=CrudeoilHouse data recorder (MCX crude, read-only)
+Description=CrudeoilHouse data recorder and paper trading agent (no real orders)
 After=network-online.target
 Wants=network-online.target
 
