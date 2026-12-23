@@ -2,7 +2,9 @@
 const $ = (id) => document.getElementById(id);
 const LC = LightweightCharts;
 const IST = 19800; // the chart library shows UTC, so times are moved to Indian time
-const REFRESH_MS = 5000;
+// Free ngrok allows 20,000 requests a month, so the page asks less often through the internet.
+const LOCAL = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+const REFRESH_MS = LOCAL ? 5000 : 30000;
 let minutes = 15, state = null, loading = false;
 
 // ---------------------------------------------------------------- text
@@ -197,4 +199,6 @@ $("theme").addEventListener("click", () => theme(document.documentElement.datase
 theme(localStorage.getItem("theme") || "light");
 choose(15);
 refresh();
-setInterval(refresh, REFRESH_MS);
+// A tab nobody is looking at makes no requests; it catches up when it is opened again.
+setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

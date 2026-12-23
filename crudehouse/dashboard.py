@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import logging
 import sqlite3
@@ -112,11 +113,15 @@ class Handler(BaseHTTPRequestHandler):
         self.settings = settings
         super().__init__(*args, **kwargs)
 
-    def _reply(self, status: HTTPStatus, body: bytes, kind: str) -> None:
+    def _reply(self, status: HTTPStatus, body: bytes, kind: str, cache: str = "no-cache") -> None:
         self.send_response(status)
+        if "gzip" in self.headers.get("Accept-Encoding", ""):
+            body = gzip.compress(body, 5)
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header(
             "Content-Security-Policy",
@@ -133,7 +138,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path in FILES:
             name, kind = FILES[url.path]
-            self._reply(HTTPStatus.OK, (WEB / name).read_bytes(), kind)
+            cache = "max-age=604800" if name == "lightweight-charts.js" else "no-cache"
+            self._reply(HTTPStatus.OK, (WEB / name).read_bytes(), kind, cache)
         elif url.path == "/api/state":
             self._state(parse_qs(url.query).get("minutes", ["15"])[0])
         else:

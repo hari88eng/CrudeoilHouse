@@ -1,0 +1,14 @@
+[Unit]
+Description=ngrok tunnel to the CrudeoilHouse dashboard, with a password
+After=network-online.target crudehouse-dashboard.service
+Wants=network-online.target
+
+[Service]
+User=@USER@
+# Uses the authtoken saved with `ngrok config add-authtoken`.
+ExecStart=@NGROK@ http @PORT@ --url https://@DOMAIN@ --traffic-policy-file "@REPO@/var/ngrok-policy.yml" --log stdout
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

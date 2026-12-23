@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 import json
 import sqlite3
 import threading
@@ -67,9 +68,10 @@ def running(db):
         server.server_close()
 
 
-def get(url):
+def get(url, headers=None):
+    request = urllib.request.Request(url, headers=headers or {})
     try:
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url) as r:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request) as r:
             return r.status, r.read()
     except urllib.error.HTTPError as e:
         return e.code, e.read()
@@ -83,6 +85,8 @@ def test_server(path, tmp_path):
         status, body = get(url + "/api/state?minutes=5")
         assert status == 200 and json.loads(body)["position"]["side"] == -1
         assert b"secret" not in body
+        packed = get(url + "/app.js", {"Accept-Encoding": "gzip"})[1]
+        assert gzip.decompress(packed) == get(url + "/app.js")[1]
         assert get(url + "/api/state?minutes=7")[0] == 400
         assert get(url + "/../config.py")[0] == 404
     with running(tmp_path / "missing.db") as url:
