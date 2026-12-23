@@ -52,13 +52,15 @@ function paint() {
   if (state) drawCharts();
 }
 
+const levelNames = () => (state.strategy.rule === "reversal" ? ["Buy below", "Sell above"] : ["Buy above", "Sell below"]);
+
 function drawCharts() {
   const m = state.market, size = minutes * 60;
   const slot = (ts) => Math.floor((ts + IST) / size) * size;
   candles.setData(m.bars.map((b) => ({ time: b[0] + IST, open: b[1], high: b[2], low: b[3], close: b[4] })));
 
   levels.forEach((l) => candles.removePriceLine(l));
-  levels = [["Buy above", m.buy_above], ["Sell below", m.sell_below]]
+  levels = levelNames().map((name, i) => [name, [m.buy_at, m.sell_at][i]])
     .filter(([, v]) => v != null)
     .map(([title, v]) => candles.createPriceLine({ price: v, title, color: css("--muted"), lineWidth: 1, lineStyle: LC.LineStyle.Dashed }));
 
@@ -149,9 +151,8 @@ function show(s) {
   $("doing").textContent = doing ? doing.value : "Not started.";
   pairs($("rule"), [
     ["Rule version", s.strategy.version],
-    ["Breakout of", `${s.strategy.lookback} bars of ${s.strategy.bar_minutes} min`],
-    ["Buys above", price(m.buy_above)],
-    ["Sells below", price(m.sell_below)],
+    ["Rule", s.strategy.text],
+    ...(m.buy_at == null ? [] : levelNames().map((name, i) => [name, price([m.buy_at, m.sell_at][i])])),
     ["Bid / ask", ""],
   ]);
   $("rule").lastElementChild.id = "quote";
@@ -160,8 +161,9 @@ function show(s) {
     li.append(el("span", clock(d.at), "muted num"), el("span", d.action[0].toUpperCase() + d.action.slice(1), "act"), el("span", d.reason));
     return li;
   }));
-  pairs($("system"), s.states.filter((x) => x.name !== "trading agent").map((x) => [x.name[0].toUpperCase() + x.name.slice(1), `${x.value}, ${stamp(x.at)}`]));
+  pairs($("system"), s.states.filter((x) => !x.name.endsWith(" agent")).map((x) => [x.name[0].toUpperCase() + x.name.slice(1), `${x.value}, ${stamp(x.at)}`]));
 
+  showResearch(s);
   $("trades-empty").hidden = s.trades.length > 0;
   $("trades").replaceChildren(...s.trades.map((x) => {
     const tr = el("tr"), net = el("td", null, "n");
@@ -176,6 +178,25 @@ function show(s) {
   }));
   showLive(s);
   drawCharts();
+}
+
+const verdicts = { testing: "Testing", promoted: "Promoted", rejected: "Rejected" };
+function showResearch(s) {
+  const doing = s.states.find((x) => x.name === "research agent");
+  $("research-doing").textContent = doing ? doing.value : "Waiting for its first run, tonight after the market closes.";
+  $("challengers-table").hidden = !s.research.challengers.length;
+  $("challengers").replaceChildren(...s.research.challengers.map((c) => {
+    const tr = el("tr"), own = el("td", null, "n"), other = el("td", null, "n");
+    money(own, c.exam ? c.exam.net : null);
+    money(other, c.exam ? c.exam.current_net : null);
+    tr.append(el("td", c.text), el("td", verdicts[c.status]), el("td", c.exam ? `${c.exam.days} of ${c.exam.needed}` : "0", "n"), own, other, el("td", c.exam ? c.exam.trades : "–", "n"));
+    return tr;
+  }));
+  $("versions").replaceChildren(...s.research.versions.map((v) => {
+    const li = el("li");
+    li.append(el("strong", `Version ${v.version}${v.active ? ", in use" : ""}`), el("span", v.text), el("span", v.note, "muted"));
+    return li;
+  }));
 }
 
 function showTick(t) {

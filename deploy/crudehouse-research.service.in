@@ -1,0 +1,12 @@
+[Unit]
+Description=CrudeoilHouse research agent (one nightly run)
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/.venv/bin/crudehouse research
+# The recorder and the trading agent come first.
+Nice=15
+NoNewPrivileges=true
+PrivateTmp=true

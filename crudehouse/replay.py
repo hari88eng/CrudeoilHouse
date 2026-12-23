@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from bisect import bisect_left
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
 
 from crudehouse import session
@@ -20,6 +20,16 @@ FILL_WITHIN_S = 180  # no trade if the market does not trade again this soon
 def contract_for(contracts: Sequence[Contract], day: date) -> Contract | None:
     """The nearest contract that is not about to expire. ``contracts`` are nearest first."""
     return next((c for c in contracts if (c.expiry - day).days >= ROLL_DAYS), None)
+
+
+def days_by_contract(contracts: Sequence[Contract], days: Iterable[date]) -> dict[str, set[date]]:
+    """Which contract key is traded on which of the days."""
+    out: dict[str, set[date]] = {}
+    for day in days:
+        c = contract_for(contracts, day)
+        if c:
+            out.setdefault(c.key, set()).add(day)
+    return out
 
 
 def replay_contract(
@@ -77,13 +87,8 @@ def replay(
     store: Store, contracts: Sequence[Contract], params: Params, first: date, last: date
 ) -> list[Trade]:
     """Trade every stored day from ``first`` to ``last``, using the right contract each day."""
-    by_key: dict[str, set[date]] = {}
-    day = first
-    while day <= last:
-        c = contract_for(contracts, day)
-        if c:
-            by_key.setdefault(c.key, set()).add(day)
-        day += timedelta(days=1)
+    span = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    by_key = days_by_contract(contracts, span)
     trades = []
     for c in contracts:
         if c.key in by_key:

@@ -49,6 +49,12 @@ CREATE TABLE IF NOT EXISTS trades (
     entry_reason TEXT NOT NULL, exit_ts INTEGER, exit_price REAL, exit_reason TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_open ON trades ((exit_ts IS NULL)) WHERE exit_ts IS NULL;
+-- Rules the research agent is testing or has judged. Results are JSON.
+CREATE TABLE IF NOT EXISTS challengers (
+    id INTEGER PRIMARY KEY, params TEXT NOT NULL, proposed_at INTEGER NOT NULL,
+    learned_through TEXT NOT NULL,  -- it was chosen using days up to this one only
+    training TEXT NOT NULL, exam TEXT, status TEXT NOT NULL, judged_at INTEGER
+);
 CREATE TABLE IF NOT EXISTS state (name TEXT PRIMARY KEY, value TEXT NOT NULL, at REAL NOT NULL);
 """
 
@@ -138,6 +144,43 @@ class Store:
     def active_strategy(self) -> tuple[int, Params]:
         row = self.db.execute("SELECT version, params FROM strategies WHERE active=1").fetchone()
         return row["version"], Params.from_json(row["params"])
+
+    def strategies(self) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM strategies ORDER BY version DESC").fetchall()
+
+    def challengers(self, status: str | None = None) -> list[sqlite3.Row]:
+        sql = "SELECT * FROM challengers WHERE ? IS NULL OR status=? ORDER BY id DESC"
+        return self.db.execute(sql, (status, status)).fetchall()
+
+    def add_challenger(self, params: Params, at: int, learned_through: date, training: str) -> None:
+        with self.db:
+            self.db.execute(
+                "INSERT INTO challengers (params, proposed_at, learned_through, training, status)"
+                " VALUES (?,?,?,?,'testing')",
+                (params.to_json(), at, str(learned_through), training),
+            )
+
+    def save_exam(self, challenger_id: int, exam: str) -> None:
+        with self.db:
+            self.db.execute("UPDATE challengers SET exam=? WHERE id=?", (exam, challenger_id))
+
+    def judge(self, at: int, winner: int | None, note: str) -> int | None:
+        """End the current tests. The winner becomes the active rule; returns its version."""
+        with self.db:
+            self.db.execute(
+                "UPDATE challengers SET judged_at=?,"
+                " status = CASE WHEN id=? THEN 'promoted' ELSE 'rejected' END"
+                " WHERE status='testing'",
+                (at, winner),
+            )
+            if winner is None:
+                return None
+            self.db.execute("UPDATE strategies SET active=0")
+            return self.db.execute(
+                "INSERT INTO strategies (params, note, active)"
+                " SELECT params, ?, 1 FROM challengers WHERE id=?",
+                (note, winner),
+            ).lastrowid
 
     def has_decision(self, key: str, bar: int) -> bool:
         sql = "SELECT 1 FROM decisions WHERE key=? AND bar=?"

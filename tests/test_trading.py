@@ -22,6 +22,9 @@ FEB = Contract("K2", "CRUDEOIL FUT 19 FEB 27", "CRUDEOIL", date(2027, 2, 19), 10
 DAY = date(2026, 12, 23)
 
 
+REVERSAL = Params(15, 3, "reversal")
+
+
 def at(hour: int, minute: int = 0, second: int = 0, day: date = DAY) -> int:
     return int(datetime(day.year, day.month, day.day, hour, minute, second, tzinfo=IST).timestamp())
 
@@ -60,9 +63,30 @@ def test_hourly_bars_start_on_the_indian_hour():
 
 @pytest.mark.parametrize("last,target", [(103, 1), (97, -1), (100, None), (102, None), (98, None)])
 def test_breakout_needs_a_close_outside_the_earlier_range(last, target):
-    bars = [Candle(i, 100, 102, 98, 100, 1, None) for i in range(3)]
-    d = decide([*bars, Candle(4, 100, 110, 90, last, 1, None)], Params(15, 3))
+    bars = [Candle(at(10) + 900 * i, 100, 102, 98, 100, 1, None) for i in range(3)]
+    d = decide([*bars, Candle(at(10, 45), 100, 110, 90, last, 1, None)], Params(15, 3))
     assert d.target == target
+    opposite = decide([*bars, Candle(at(10, 45), 100, 110, 90, last, 1, None)], REVERSAL)
+    assert opposite.target == (-target if target else None)
+
+
+@pytest.mark.parametrize("closes,target", [((1, 1, 1, 5), 1), ((5, 5, 5, 1), -1), ((2,) * 4, None)])
+def test_average_rule_follows_the_newest_quarter(closes, target):
+    bars = [flat(at(9, 45), 3), *(flat(at(10) + 900 * i, c) for i, c in enumerate(closes))]
+    assert decide(bars, Params(15, 4, "average")).target == target
+
+
+def test_rule_with_a_start_hour_stays_out_until_then():
+    def last_bar(start):
+        bars = [flat(start - 900 * i, 100) for i in (3, 2, 1)] + [flat(start, 200)]
+        return decide(bars, Params(15, 3, "breakout", 17)).target
+
+    assert last_bar(at(16, 30)) is None  # this bar ends at 16:45
+    assert last_bar(at(16, 45)) == 1  # and this one at 17:00
+
+
+def test_rules_saved_before_the_new_settings_still_load():
+    assert Params.from_json('{"bar_minutes": 15, "lookback": 20}') == Params()
 
 
 def test_rule_waits_for_enough_bars():

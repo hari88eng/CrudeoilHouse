@@ -1,7 +1,7 @@
 # CrudeoilHouse
 
 MCX crude oil paper trading hub on free Upstox data. **Paper only: there is no order code.**
-The plan is in [docs/PLAN.md](docs/PLAN.md). The data, the trading agent and the dashboard are built. The research agent is next.
+The plan is in [docs/PLAN.md](docs/PLAN.md). The data, the trading agent, the research agent and the dashboard are built.
 
 ## Set up (Ubuntu, Python 3.11 or newer)
 
@@ -62,6 +62,7 @@ never sent to it. Upstox's terms restrict sharing its market data, so do not pub
 | `crudehouse status` | Shows what is stored and whether anything has a problem, and what the agent is doing |
 | `crudehouse trades` | Lists every paper trade with its reasons, and the total result |
 | `crudehouse replay --days 30` | Shows what the current rule would have done on stored prices |
+| `crudehouse research` | Runs one night of research now (a timer runs it at 00:20 IST) |
 | `crudehouse dashboard` | Serves the dashboard (its own service runs this) |
 
 Logs: `journalctl -u crudehouse-recorder -u crudehouse-dashboard -f`. Data is in `var/market.db`; back up that file, because
@@ -71,7 +72,7 @@ To update: `git pull && ./deploy/install.sh`.
 
 ## The trading agent
 
-- **Rule (version 1, not tuned):** on 15-minute bars, buy 1 lot when a bar closes above the high of
+- **Starting rule (version 1, not tuned):** on 15-minute bars, buy 1 lot when a bar closes above the high of
   the 20 bars before it, and sell 1 lot when it closes below their low. The opposite signal reverses
   the position.
 - **No stop-loss and no loss limit.** Every position is closed 10 minutes before MCX closes.
@@ -81,6 +82,20 @@ To update: `git pull && ./deploy/install.sh`.
   `crudehouse/paper.py`.
 - **Contract:** the nearest one, changing to the next when 2 days or fewer are left to expiry.
 - Every finished bar is stored in the `decisions` table with the reason, even when nothing is done.
+
+## The research agent
+
+It runs at 00:20 IST after each trading day, and once when you install or update.
+
+1. **Search:** it replays 96 rules on up to 60 past days: breakouts, reversals and average crosses,
+   on bars of 5 to 60 minutes, trading all day or only from 17:00. It picks the best of each kind.
+2. **Exam:** those rules are then compared with the current one on 10 days that were not used to
+   pick them. The first exam uses the last 10 stored days; later ones wait for 10 new days.
+3. **Verdict:** a new rule goes live on paper only if it made a profit and was steadily ahead of the
+   current one. Otherwise the current rule stays and the search starts again.
+
+Passing makes a rule more likely to be good, not certain: 10 days is a short test, and luck still
+passes sometimes. Days when the contract traded in fewer than 70% of the minutes are left out.
 
 Replay fills at the next minute's open, one tick worse. Treat replays of older days with care: a
 contract trades thinly until it is the nearest one, and real fills would have been worse.

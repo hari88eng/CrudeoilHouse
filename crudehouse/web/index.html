@@ -56,11 +56,24 @@
     <p id="equity-empty" class="empty">The line starts when the first trade closes.</p>
   </section>
 
+  <section class="card system">
+    <h2>System</h2>
+    <dl id="system"></dl>
+  </section>
+
   <section class="card research">
     <h2>Research agent</h2>
-    <p class="empty">Not built yet. It will test new rules each night and list its results here.</p>
-    <h3>System</h3>
-    <dl id="system"></dl>
+    <p id="research-doing" class="doing"></p>
+    <div class="split">
+      <div>
+        <h3>New rules on days they had not seen</h3>
+        <div id="challengers-table" class="scroll"><table>
+          <thead><tr><th>Rule</th><th>Result</th><th class="n">Days</th><th class="n">New rule</th><th class="n">Current rule</th><th class="n">Trades</th></tr></thead>
+          <tbody id="challengers"></tbody>
+        </table></div>
+      </div>
+      <div><h3>Rule versions</h3><ol id="versions"></ol></div>
+    </div>
   </section>
 
   <section class="card trades">

@@ -27,7 +27,8 @@ header { display: flex; align-items: center; gap: 12px 28px; flex-wrap: wrap; pa
 button { font: inherit; color: var(--text); background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 main { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(300px, 1fr); gap: 16px; padding: 16px 24px 32px; max-width: 1800px; margin: auto; }
-.tiles, .trades { grid-column: 1 / -1; }
+/* wide rows */
+.tiles, .research, .trades { grid-column: 1 / -1; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; min-width: 0; }
 h2 { font-size: 14px; font-weight: 600; } h3 { font-size: 13px; font-weight: 600; margin: 18px 0 8px; }
@@ -51,7 +52,11 @@ dt { color: var(--muted); } dd { text-align: right; overflow-wrap: anywhere; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th { text-align: left; color: var(--muted); font-weight: 500; white-space: nowrap; }
 th, td { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-td:nth-child(-n+7) { white-space: nowrap; }
+#trades td:nth-child(-n+7), #challengers td:nth-child(n+2) { white-space: nowrap; }
+.split { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 32px; }
+#versions { list-style: none; padding: 0; }
+#versions li { display: grid; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.system dl { margin-top: 12px; }
 .n { text-align: right; }
-.trades .empty, .research .empty, .equity .empty { margin-top: 10px; }
-@media (max-width: 980px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px; } header { padding: 12px; } .right { margin-left: 0; } .plot { height: 340px; } }
+.trades .empty, .equity .empty { margin-top: 10px; }
+@media (max-width: 980px) { .split { grid-template-columns: minmax(0, 1fr); gap: 0; } main { grid-template-columns: minmax(0, 1fr); padding: 12px; } header { padding: 12px; } .right { margin-left: 0; } .plot { height: 340px; } }
