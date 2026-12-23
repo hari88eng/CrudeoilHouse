@@ -33,7 +33,24 @@ The plan is in [docs/PLAN.md](docs/PLAN.md). The data, the trading agent and the
 
 To open the dashboard from other devices at home, set `DASHBOARD_HOST=0.0.0.0` in `.env`, run
 `./deploy/install.sh` again and use the machine's own address, for example `http://192.168.1.20:8050`.
-The page is read-only but has no login, so do not expose it to the internet.
+The page is read-only and has no login.
+
+### Open it from anywhere with ngrok
+
+```bash
+./deploy/install-ngrok.sh your-name.ngrok-free.dev
+```
+
+This needs `ngrok` installed with your authtoken saved. It installs a service that starts on boot.
+To take the page offline: `sudo systemctl disable --now crudehouse-ngrok`.
+
+**Anyone with the link can see the page.** They cannot change anything, and your Upstox token is
+never sent to it. Upstox's terms restrict sharing its market data, so do not publish the link.
+
+- The free plan has one address. The script stops if TradingSystem's tunnel is already using it.
+  If CrudeResearchDesk is running, stop its tunnel too: `docker stop crude-ngrok`.
+- The free plan allows 20,000 requests and 1 GB a month. The page is live but frugal: it opens one
+  connection and receives only what changes, compressed, and disconnects while its tab is hidden.
 
 ## Commands
 
