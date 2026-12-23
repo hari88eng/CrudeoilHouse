@@ -8,6 +8,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from crudehouse.paper import Trade
+from crudehouse.strategy import Params
 from crudehouse.upstox.instruments import Contract
 from crudehouse.upstox.rest import Candle
 
@@ -29,6 +31,24 @@ CREATE TABLE IF NOT EXISTS quotes (
     ltp REAL, bid REAL, ask REAL, bid_qty INTEGER, ask_qty INTEGER, volume INTEGER, oi REAL,
     PRIMARY KEY (key, minute)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS strategies (
+    version INTEGER PRIMARY KEY, params TEXT NOT NULL, note TEXT NOT NULL, active INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_active ON strategies (active) WHERE active = 1;
+INSERT OR IGNORE INTO strategies VALUES
+    (1, '{"bar_minutes": 15, "lookback": 20}', 'Starting rule, not tuned.', 1);
+-- One row for every finished bar the agent judged, including the ones it did nothing on.
+CREATE TABLE IF NOT EXISTS decisions (
+    key TEXT NOT NULL, bar INTEGER NOT NULL, at INTEGER NOT NULL, close REAL NOT NULL,
+    version INTEGER NOT NULL, action TEXT NOT NULL, reason TEXT NOT NULL,
+    PRIMARY KEY (key, bar)
+);
+CREATE TABLE IF NOT EXISTS trades (
+    id INTEGER PRIMARY KEY, version INTEGER NOT NULL, key TEXT NOT NULL, symbol TEXT NOT NULL,
+    side INTEGER NOT NULL, entry_ts INTEGER NOT NULL, entry_price REAL NOT NULL,
+    entry_reason TEXT NOT NULL, exit_ts INTEGER, exit_price REAL, exit_reason TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_open ON trades ((exit_ts IS NULL)) WHERE exit_ts IS NULL;
 CREATE TABLE IF NOT EXISTS state (name TEXT PRIMARY KEY, value TEXT NOT NULL, at REAL NOT NULL);
 """
 
@@ -96,6 +116,74 @@ class Store:
                 "INSERT OR REPLACE INTO quotes VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (key, int(received) // 60 * 60, received, *(q.get(n) for n in names)),
             )
+
+    def latest_quote(self, key: str) -> sqlite3.Row | None:
+        return self.db.execute(
+            "SELECT * FROM quotes WHERE key=? ORDER BY minute DESC LIMIT 1", (key,)
+        ).fetchone()
+
+    def candles(self, key: str, since: int = 0) -> list[Candle]:
+        rows = self.db.execute(
+            "SELECT ts, open, high, low, close, volume, oi FROM candles"
+            " WHERE key=? AND ts>=? ORDER BY ts",
+            (key, since),
+        )
+        return [Candle(*r) for r in rows]
+
+    def active_strategy(self) -> tuple[int, Params]:
+        row = self.db.execute("SELECT version, params FROM strategies WHERE active=1").fetchone()
+        return row["version"], Params.from_json(row["params"])
+
+    def has_decision(self, key: str, bar: int) -> bool:
+        sql = "SELECT 1 FROM decisions WHERE key=? AND bar=?"
+        return self.db.execute(sql, (key, bar)).fetchone() is not None
+
+    def last_decision(self) -> sqlite3.Row | None:
+        return self.db.execute("SELECT * FROM decisions ORDER BY at DESC LIMIT 1").fetchone()
+
+    def save_decision(
+        self, at: int, key: str, bar: int, close: float, version: int, action: str, reason: str
+    ) -> None:
+        with self.db:
+            self.db.execute(
+                "INSERT INTO decisions VALUES (?,?,?,?,?,?,?)",
+                (key, bar, at, close, version, action, reason),
+            )
+
+    def trades(self) -> list[tuple[int, Trade]]:
+        """All paper trades with their ids, oldest first."""
+        rows = self.db.execute(
+            "SELECT id, key, symbol, side, entry_ts, entry_price, entry_reason,"
+            " exit_ts, exit_price, exit_reason FROM trades ORDER BY id"
+        )
+        return [(r[0], Trade(*r[1:])) for r in rows]
+
+    def open_trade(self) -> tuple[int, Trade] | None:
+        return next((t for t in self.trades() if t[1].exit_ts is None), None)
+
+    def _close(self, trade_id: int, t: Trade) -> None:
+        self.db.execute(
+            "UPDATE trades SET exit_ts=?, exit_price=?, exit_reason=? WHERE id=?",
+            (t.exit_ts, t.exit_price, t.exit_reason, trade_id),
+        )
+
+    def close_trade(self, trade_id: int, t: Trade) -> None:
+        with self.db:
+            self._close(trade_id, t)
+
+    def switch_trade(self, version: int, opened: Trade, closed: tuple[int, Trade] | None) -> None:
+        """Open a trade and close the opposite one, both or neither."""
+        with self.db:
+            if closed:
+                self._close(*closed)
+            self.db.execute(
+                "INSERT INTO trades (version, key, symbol, side, entry_ts, entry_price,"
+                " entry_reason) VALUES (?,?,?,?,?,?,?)",
+                (
+                    version, opened.key, opened.symbol, opened.side, opened.entry_ts,
+                    opened.entry_price, opened.entry_reason,
+                ),
+            )  # fmt: skip
 
     def set_state(self, name: str, value: str, at: float) -> None:
         with self.db:

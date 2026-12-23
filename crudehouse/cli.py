@@ -1,4 +1,4 @@
-"""Command line: check, backfill, record, status."""
+"""Command line: check, backfill, record, status, trades, replay."""
 
 from __future__ import annotations
 
@@ -11,7 +11,9 @@ from datetime import date, datetime, timedelta
 
 from crudehouse.config import IST, Settings, load_settings
 from crudehouse.history import backfill, refresh_contracts
+from crudehouse.paper import Trade, summarize
 from crudehouse.recorder import Recorder
+from crudehouse.replay import replay
 from crudehouse.store import Store
 from crudehouse.upstox.feed import messages
 from crudehouse.upstox.rest import UpstoxClient, UpstoxError
@@ -88,6 +90,32 @@ def status(store: Store) -> int:
     return 0
 
 
+def show_trades(trades: list[Trade]) -> int:
+    for t in trades:
+        side = "LONG " if t.side > 0 else "SHORT"
+        result = f"{t.exit_price:g}  net Rs {t.net():,.0f}" if t.exit_price is not None else "open"
+        print(
+            f"{_ist(t.entry_ts)} to {_ist(t.exit_ts)}  {t.symbol}  {side}"
+            f" {t.entry_price:g} -> {result}\n    in:  {t.entry_reason}"
+        )
+        if t.exit_reason:
+            print(f"    out: {t.exit_reason}")
+    s = summarize(trades)
+    print(
+        f"{s.trades} closed trades, {s.wins} winners, net Rs {s.net:,.0f} after Rs {s.costs:,.0f}"
+        f" charges, worst drawdown Rs {s.worst_drawdown:,.0f}"
+    )
+    return 0
+
+
+def show_replay(s: Settings, store: Store, days: int) -> int:
+    version, params = store.active_strategy()
+    first = _today() - timedelta(days=days)
+    contracts = store.contracts(s.symbol, first)
+    print(f"Replaying strategy version {version} {params.to_json()} since {first}")
+    return show_trades(replay(store, contracts, params, first, _today()))
+
+
 async def _run(command: str, s: Settings, store: Store) -> int:
     client = UpstoxClient(s)
     try:
@@ -103,14 +131,22 @@ async def _run(command: str, s: Settings, store: Store) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="crudehouse", description=__doc__)
-    parser.add_argument("command", choices=["check", "backfill", "record", "status"])
-    command = parser.parse_args().command
+    parser.add_argument(
+        "command", choices=["check", "backfill", "record", "status", "trades", "replay"]
+    )
+    parser.add_argument("--days", type=int, default=30, help="how far back to replay")
+    args = parser.parse_args()
+    command = args.command
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     s = load_settings()
     store = Store(s.db_path)
     if command == "status":
         sys.exit(status(store))
+    if command == "trades":
+        sys.exit(show_trades([t for _, t in store.trades()]))
+    if command == "replay":
+        sys.exit(show_replay(s, store, args.days))
     try:
         sys.exit(asyncio.run(_run(command, s, store)))
     except UpstoxError as exc:
