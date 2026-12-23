@@ -249,11 +249,12 @@ def test_recorder_runs_everything_together(upstox, client, store, monkeypatch):
 
     async def go():
         task = asyncio.create_task(recorder(store, client, now).run())
-        while count(store, "quotes") < 2 or count(store) < 802:
+        while count(store, "quotes") < 2 or count(store, "state") < 5:
             assert not task.done(), task.exception()
             await asyncio.sleep(0.01)
         task.cancel()
 
     asyncio.run(asyncio.wait_for(go(), 10))
     states = {r["name"]: r["value"] for r in store.states()}
+    assert not states["trading agent"].startswith("problem")
     assert states["history"] == "ok" and states["live feed"] == "connected"

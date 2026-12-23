@@ -1,4 +1,4 @@
-"""Runs all day: live quotes, today's finished candles, and a daily history top-up."""
+"""Runs all day: live quotes, finished candles, the trading agent, and a daily history top-up."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from collections.abc import Callable
 from datetime import date, datetime
 from datetime import time as clock
 
+from crudehouse.agent import TradingAgent
 from crudehouse.config import IST, Settings
 from crudehouse.history import backfill, refresh_contracts
 from crudehouse.store import Store
@@ -36,6 +37,7 @@ class Recorder:
     ):
         self.s, self.store, self.client, self.now = settings, store, client, now
         self._last_write: dict[str, float] = {}
+        self.agent = TradingAgent(settings, store)
 
     def _state(self, name: str, value: str) -> None:
         log.info("%s: %s", name, value)
@@ -65,11 +67,21 @@ class Recorder:
             self.store.save_candles(c.key, [k for k in candles if k.ts + 60 <= self.now()])
         self.store.set_state("candles", "ok", self.now())
 
+    def run_agent(self) -> None:
+        """A bug in the agent must not stop the recording, so it is reported instead."""
+        try:
+            doing = self.agent.step(self.now())
+        except Exception as exc:
+            log.exception("trading agent failed")
+            doing = f"problem: {type(exc).__name__}: {exc}"
+        self.store.set_state("trading agent", doing, self.now())
+
     async def _poll_loop(self, contracts: list[Contract]) -> None:
         while True:
             at = datetime.fromtimestamp(self.now(), IST).time()
             if POLL_FROM <= at <= POLL_TO:
                 await self.poll_candles(contracts)
+                self.run_agent()
             await asyncio.sleep(65 - self.now() % 60)  # 5 s after the next minute starts
 
     def trading_day(self) -> date:
