@@ -20,7 +20,7 @@ def crudehouse(tmp_path, *args):
     )
 
 
-@pytest.mark.parametrize("command", ["status", "trades", "replay", "research"])
+@pytest.mark.parametrize("command", ["status", "trades", "replay", "compare", "research"])
 def test_offline_commands_run_on_an_empty_database(tmp_path, command):
     done = crudehouse(tmp_path, command)
     assert done.returncode == 0, done.stderr

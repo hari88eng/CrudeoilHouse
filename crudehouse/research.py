@@ -28,7 +28,7 @@ from crudehouse import session
 from crudehouse.paper import Trade
 from crudehouse.replay import days_by_contract, replay_contract
 from crudehouse.store import Store
-from crudehouse.strategy import RULES, Params
+from crudehouse.strategy import Params
 from crudehouse.upstox.instruments import Contract
 from crudehouse.upstox.rest import Candle
 
@@ -46,7 +46,7 @@ WORKERS = max(1, min(6, (os.cpu_count() or 2) - 2))  # leaves room for the recor
 
 GRID = [
     Params(bar, lookback, rule, start)
-    for rule in RULES
+    for rule in ("breakout", "reversal", "average")
     for bar in (5, 15, 30, 60)
     for lookback in (10, 20, 40, 80)
     for start in (9, 17)
@@ -144,6 +144,34 @@ def pick(found: dict[Params, Daily], current: Params, days: Sequence[date]) -> l
         if s > bar and s > best.get(params.rule, (0.0,))[0]:
             best[params.rule] = (s, params)
     return [params for _, params in sorted(best.values(), key=lambda x: -x[0])]
+
+
+def compare(store: Store, symbol: str, now: float) -> list[str]:
+    """Two ideas and the current rule over every stored busy day. Changes nothing."""
+    _, current = store.active_strategy()
+    market = load_market(store, symbol, now)
+    if not market.days:
+        return ["There are no full days of prices yet."]
+    minutes = (5, 15, 30, 60)
+    ideas = [Params(m, 2, "candles") for m in minutes] + [Params(m) for m in minutes]
+    found = replay_all(market, list(dict.fromkeys([*ideas, current])))
+    recent = market.days[-EXAM_DAYS:]
+    lines = [
+        f"{len(market.days)} days, {market.days[0]:%d %b %Y} to {market.days[-1]:%d %b %Y}."
+        " 1 lot, net Rs after charges and 1 tick of slippage per order.",
+        f"{'Rule':<44}{'Trades':>7}{'Winners':>9}{'Net':>12}{'Worst day':>12}"
+        f"{f'Last {len(recent)} days':>14}",
+    ]
+    for params, daily in found.items():
+        nets = [n for day in market.days for n in daily[day]]
+        won = sum(n > 0 for n in nets) / len(nets) if nets else 0
+        worst = min(sum(daily[day]) for day in market.days)
+        name = params.describe() + (" (in use)" if params == current else "")
+        lines.append(
+            f"{name:<44}{len(nets):>7}{won:>9.0%}{sum(nets):>12,.0f}{worst:>12,.0f}"
+            f"{total(daily, recent)[0]:>14,.0f}"
+        )
+    return lines
 
 
 def _exam(store: Store, found: dict[Params, Daily], current: Params, days: list[date]) -> list[str]:

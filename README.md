@@ -62,6 +62,7 @@ never sent to it. Upstox's terms restrict sharing its market data, so do not pub
 | `crudehouse status` | Shows what is stored and whether anything has a problem, and what the agent is doing |
 | `crudehouse trades` | Lists every paper trade with its reasons, and the total result |
 | `crudehouse replay --days 30` | Shows what the current rule would have done on stored prices |
+| `crudehouse compare` | Compares two green / two red candles, breakouts and the current rule on all stored days; changes nothing |
 | `crudehouse research` | Runs one night of research now (a timer runs it at 00:20 IST) |
 | `crudehouse dashboard` | Serves the dashboard (its own service runs this) |
 

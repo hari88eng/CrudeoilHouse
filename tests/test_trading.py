@@ -76,6 +76,15 @@ def test_average_rule_follows_the_newest_quarter(closes, target):
     assert decide(bars, Params(15, 4, "average")).target == target
 
 
+@pytest.mark.parametrize(
+    ("moves", "target"),
+    [([-1, 2, 1], 1), ([1, -2, -1], -1), ([1, 1, -1], None), ([1, 1, 0], None), ([1, -1, 1], None)],
+)
+def test_two_candles_of_one_color_decide(moves, target):
+    bars = [Candle(at(10, 15 * i), 100, 103, 97, 100 + m, 1, 0) for i, m in enumerate(moves)]
+    assert decide(bars, Params(15, 2, "candles")).target == target
+
+
 def test_rule_with_a_start_hour_stays_out_until_then():
     def last_bar(start):
         bars = [flat(start - 900 * i, 100) for i in (3, 2, 1)] + [flat(start, 200)]
