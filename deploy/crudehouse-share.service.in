@@ -1,0 +1,15 @@
+[Unit]
+Description=Copy the recorded prices for Timon's agents, without tokens or trades
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/.venv/bin/crudehouse share
+# Creates /var/lib/crudehouse, which other users may read and only this one may change.
+StateDirectory=crudehouse
+StateDirectoryMode=0755
+UMask=0022
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true

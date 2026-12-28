@@ -159,6 +159,14 @@ def test_live_stream_starts_once_there_is_something_to_show(tmp_path, fast):
         v.r.close()
 
 
+def test_a_database_still_being_created_counts_as_nothing_recorded(tmp_path, fast):
+    sqlite3.connect(tmp_path / "new.db").execute("CREATE TABLE contracts (key)")
+    with running(tmp_path / "new.db") as url:
+        v = Viewer(url + "/api/live")
+        assert v.next() == ("problem", "Nothing is recorded yet.")
+        v.r.close()
+
+
 def test_viewers_are_limited(path, fast, monkeypatch):
     monkeypatch.setattr("crudehouse.dashboard.Handler.viewers", threading.BoundedSemaphore(1))
     with running(path) as url:

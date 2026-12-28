@@ -1,0 +1,10 @@
+[Unit]
+Description=Keep the price copy for Timon's agents fresh
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+OnActiveSec=10s
+
+[Install]
+WantedBy=timers.target

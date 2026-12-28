@@ -183,7 +183,8 @@ def updates(settings: Settings, minutes: int, stop: threading.Event) -> Iterator
                     yield "ping", None
                     sent = now
             except sqlite3.Error as exc:
-                problem = f"Database: {exc}" if store else "Nothing is recorded yet."
+                started = store and "no such table" not in str(exc)  # else it is being created
+                problem = f"Database: {exc}" if started else "Nothing is recorded yet."
             if problem and (problem != last_problem or time.time() - sent >= PING_S):
                 yield "problem", problem
                 last_problem, sent = problem, time.time()
