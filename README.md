@@ -60,6 +60,16 @@ Caddy, splits the two. Run the script without `--with-timon` to go back.
 **Timon's sign-in page is then public, and whoever signs in can run commands on this machine.** Use a long password that
 you use nowhere else. To avoid this, keep Timon on a private address, such as Tailscale, and set only `TIMON_URL` in `.env`.
 
+### Agents for Timon
+
+```bash
+./timon/install.sh strategy-scout
+```
+
+This creates the agent in Timon, or updates it. **Strategy Scout** reads the captions of the YouTube videos you share,
+keeps a card for each strategy, and suggests strategies to test for an instrument you name. It works in its own folder
+of the `timon` user and has no access to this project, your tokens or the trading data.
+
 ### Limits and privacy
 
 **Anyone with the link can see the dashboard.** They cannot change anything, and your Upstox token is
