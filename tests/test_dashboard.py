@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 import sqlite3
 import threading
 import urllib.error
@@ -12,7 +13,7 @@ from contextlib import contextmanager
 import pytest
 
 from crudehouse.config import Settings, load_settings
-from crudehouse.dashboard import make_server, snapshot
+from crudehouse.dashboard import WEB, make_server, snapshot
 from crudehouse.paper import Trade
 from crudehouse.store import Store
 from tests.test_trading import FEB, JAN, at, flat
@@ -90,6 +91,12 @@ class Viewer:
         data = json.loads(self.r.readline().decode().removeprefix("data: "))
         self.r.readline()
         return name, data
+
+
+def test_page_works_under_another_path():
+    """Behind ngrok with Timon the page is at /crude/, so its own links must be relative."""
+    page = (WEB / "index.html").read_text() + (WEB / "app.js").read_text()
+    assert not re.search(r'(?:href|src)="/|EventSource\(["`\']/', page)
 
 
 def test_pages(path):

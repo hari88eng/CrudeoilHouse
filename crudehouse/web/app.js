@@ -231,7 +231,7 @@ function problem(text) {
 // One request stays open and the server sends every change through it.
 function connect() {
   if (stream) stream.close();
-  stream = new EventSource(`/api/live?minutes=${minutes}`);
+  stream = new EventSource(`api/live?minutes=${minutes}`);
   const on = (name, act) => stream.addEventListener(name, (e) => act(JSON.parse(e.data)));
   on("state", (d) => { problem(""); show((state = d)); });
   on("tick", (d) => { if (state) showTick(d); });

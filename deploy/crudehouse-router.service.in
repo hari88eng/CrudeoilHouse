@@ -1,0 +1,13 @@
+[Unit]
+Description=Splits the ngrok address between Timon and the CrudeoilHouse dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=@USER@
+ExecStart=@CADDY@ run --config @REPO@/var/Caddyfile --adapter caddyfile
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

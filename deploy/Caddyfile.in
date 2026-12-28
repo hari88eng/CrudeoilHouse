@@ -1,0 +1,20 @@
+# Splits one ngrok address: /crude/ is the dashboard, everything else is Timon.
+# Written by deploy/install-ngrok.sh --with-timon. Only ngrok, on this machine, connects to it.
+{
+	admin off
+	auto_https off
+}
+
+http://:8051 {
+	bind 127.0.0.1
+	redir /crude /crude/
+	handle_path /crude/* {
+		reverse_proxy 127.0.0.1:@PORT@
+	}
+	handle {
+		# ngrok ends HTTPS, and Timon must be told so.
+		reverse_proxy 127.0.0.1:@TIMON@ {
+			trusted_proxies 127.0.0.1
+		}
+	}
+}
