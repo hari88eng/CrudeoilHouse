@@ -17,12 +17,18 @@ of 24 trials; the stricter test did so in 2.
 The dashboard was built before the research agent, so the trading agent can be watched while it
 collects data.
 
+**Timon's agents** (`timon/`) are a second, separate experiment that does use AI. Strategy Scout turns
+videos into rule files, and Paper Trader tests them on paper and asks for better ones. The rule files
+hold formulas (`crudehouse/rules.py`), not program code, because their ideas come from the internet.
+The paper desk (`crudehouse/desk.py`) works out every trade from the recorded prices, counts only the
+time after a rule was started, and judges a rule once, with the same limits as the research agent.
+
 ## Settings
 
 - Fixed size of 1 lot of CRUDEOIL (100 barrels, so Rs 100 for every Rs 1 move).
 - No risk management: no stop-loss, no daily loss limit, no position sizing. A trade ends on an
   opposite signal or at the close. The worst drawdown is still measured and shown.
-- The research agent starts as Python only, with no AI cost.
+- The research agent on the dashboard is Python only, with no AI cost.
 - Runs on one Ubuntu machine (32 GB memory, 8 CPUs) with SQLite, so there is no database server.
 
 ## Data limits

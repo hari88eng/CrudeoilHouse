@@ -63,12 +63,24 @@ you use nowhere else. To avoid this, keep Timon on a private address, such as Ta
 ### Agents for Timon
 
 ```bash
-./timon/install.sh strategy-scout
+./deploy/install.sh    # also copies the prices to /var/lib/crudehouse, every 5 minutes
+./timon/install.sh     # asks for the timon user's password once for each agent
 ```
 
-This creates the agent in Timon, or updates it. **Strategy Scout** reads the captions of the YouTube videos you share,
-keeps a card for each strategy, and suggests strategies to test for an instrument you name. It works in its own folder
-of the `timon` user and has no access to this project, your tokens or the trading data.
+This creates two agents in Timon, or updates them:
+
+- **Strategy Scout** reads the captions of the YouTube videos you share, keeps a card for each strategy, writes the
+  crude oil ones as rule files, and suggests strategies for an instrument you name.
+- **Paper Trader** trades those rules on its own paper accounts, 1 lot each, finds out why they win or lose, and asks the
+  Scout for better ones. It reviews its trades on weekdays at 9:20, which uses your AI plan. Change or pause that on Timon's
+  Triggers page.
+
+A program without AI, the paper desk, calculates every trade from the recorded prices. A started rule cannot be changed.
+After 10 full days it passes only if it made money and clearly beat a simple breakout. Up to 5 rules are tested at a time.
+To see the results yourself, run `~/crude-desk/desk results` as the `timon` user.
+
+The agents run as the `timon` user. They see a copy of the contracts and candles, not this project, your tokens or the
+live database. Their paper accounts are separate from the trading agent on the dashboard, and only crude oil has prices.
 
 ### Limits and privacy
 
