@@ -1,4 +1,4 @@
-"""Save the captions of a YouTube video as text: transcript.py LINK. Nothing else is downloaded."""
+"""Save the captions of a YouTube video as text: transcript.py LINK. No video is downloaded."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ PARAGRAPH_S = 30
 
 
 def pick(info: dict[str, Any]) -> tuple[str, str, str] | None:
-    """(language, kind, address) of the best captions: a person's first, then the spoken language."""
+    """(language, kind, address) of the best captions: a person's first, then as spoken."""
     spoken = (info.get("language") or "").split("-")[0]
     written = {k: v for k, v in (info.get("subtitles") or {}).items() if k != "live_chat"}
     machine = info.get("automatic_captions") or {}
