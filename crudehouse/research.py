@@ -238,6 +238,7 @@ def _search(
 
 def research(store: Store, symbol: str, now: float) -> list[str]:
     """One night's work. Running it twice on the same day changes nothing."""
+    store.drop_repeated_tests()
     _, current = store.active_strategy()
     market = load_market(store, symbol, now)
     testing = [Params.from_json(r["params"]) for r in store.challengers("testing")]

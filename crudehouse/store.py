@@ -153,11 +153,22 @@ class Store:
         return self.db.execute(sql, (status, status)).fetchall()
 
     def add_challenger(self, params: Params, at: int, learned_through: date, training: str) -> None:
+        """Start testing a rule, unless it is being tested already: two runs can overlap."""
+        rule = params.to_json()
         with self.db:
             self.db.execute(
                 "INSERT INTO challengers (params, proposed_at, learned_through, training, status)"
-                " VALUES (?,?,?,?,'testing')",
-                (params.to_json(), at, str(learned_through), training),
+                " SELECT ?,?,?,?,'testing' WHERE NOT EXISTS"
+                " (SELECT 1 FROM challengers WHERE status='testing' AND params=?)",
+                (rule, at, str(learned_through), training, rule),
+            )
+
+    def drop_repeated_tests(self) -> None:
+        """Keep the first copy of each rule under test, in case an older version added two."""
+        with self.db:
+            self.db.execute(
+                "DELETE FROM challengers WHERE status='testing' AND id NOT IN"
+                " (SELECT MIN(id) FROM challengers WHERE status='testing' GROUP BY params)"
             )
 
     def save_exam(self, challenger_id: int, exam: str) -> None:
