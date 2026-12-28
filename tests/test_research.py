@@ -128,3 +128,16 @@ def test_compare_shows_every_rule_and_changes_nothing(store):
     assert sum("candles in a row" in x for x in lines) == 4
     assert sum("(in use)" in x for x in lines) == 1
     assert list(store.db.iterdump()) == before
+
+
+def test_overlapping_runs_do_not_test_a_rule_twice(store):
+    for _ in range(2):
+        store.add_challenger(WAVES, 1, FIRST, "{}")
+    assert len(store.challengers("testing")) == 1
+    store.db.execute(  # what an older version could leave behind
+        "INSERT INTO challengers (params, proposed_at, learned_through, training, status)"
+        " SELECT params, proposed_at, learned_through, training, status FROM challengers"
+    )
+    first = store.challengers()[-1]["id"]
+    store.drop_repeated_tests()
+    assert [row["id"] for row in store.challengers()] == [first]
