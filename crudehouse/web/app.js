@@ -142,6 +142,9 @@ function showLive(s) {
 }
 
 function show(s) {
+  const timon = /^https?:\/\//.test(s.timon_url) ? s.timon_url : "";
+  $("tabs").hidden = !timon;
+  if (timon) $("timon").href = timon;
   const m = s.market, t = s.summary;
   $("wins").textContent = t.trades ? `${Math.round((100 * t.wins) / t.trades)}%` : "–";
   $("wins-note").textContent = `${t.wins} of ${t.trades} closed`;

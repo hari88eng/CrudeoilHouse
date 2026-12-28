@@ -169,6 +169,7 @@ def updates(settings: Settings, minutes: int, stop: threading.Event) -> Iterator
                 reported = [tuple(r) for r in store.states()]
                 if reported != shown or last_problem:
                     data = snapshot(store, settings.symbol, minutes, now)
+                    data["timon_url"] = settings.timon_url
                     yield "state", data
                     shown, last_problem, sent = reported, None, now
                     last_tick = tick(store, data["market"]["key"])
