@@ -44,20 +44,32 @@ The page is read-only and has no login.
 This needs `ngrok` installed with your authtoken saved. It installs a service that starts on boot.
 To take the page offline: `sudo systemctl disable --now crudehouse-ngrok`.
 
-### Add a Timon tab
+### Share the address with Timon
 
-[Timon](https://github.com/ai-timon/timon) is a separate program that runs AI coding agents on this machine. Once it is
-installed and reachable on a private address (its docs recommend Tailscale), set `TIMON_URL=https://...` in `.env` and
-run `sudo systemctl restart crudehouse-dashboard`. The tab opens Timon in a new browser tab. Do not publish Timon through
-ngrok: whoever signs in can run commands on this machine.
+[Timon](https://github.com/ai-timon/timon) is a separate program that runs AI coding agents on this machine. A free ngrok
+account has one address, so the two can share it. Install Timon, create its account, set `"behindTlsProxy": true` in
+its config (see its remote access docs), and then run:
 
-**Anyone with the link can see the page.** They cannot change anything, and your Upstox token is
+```bash
+./deploy/install-ngrok.sh your-name.ngrok-free.dev --with-timon
+```
+
+The address then opens Timon's sign-in page, and the dashboard moves to `/crude/` with a Timon tab. A small web server,
+Caddy, splits the two. Run the script without `--with-timon` to go back.
+
+**Timon's sign-in page is then public, and whoever signs in can run commands on this machine.** Use a long password that
+you use nowhere else. To avoid this, keep Timon on a private address, such as Tailscale, and set only `TIMON_URL` in `.env`.
+
+### Limits and privacy
+
+**Anyone with the link can see the dashboard.** They cannot change anything, and your Upstox token is
 never sent to it. Upstox's terms restrict sharing its market data, so do not publish the link.
 
 - The free plan has one address. The script stops if TradingSystem's tunnel is already using it.
   If CrudeResearchDesk is running, stop its tunnel too: `docker stop crude-ngrok`.
 - The free plan allows 20,000 requests and 1 GB a month. The page is live but frugal: it opens one
   connection and receives only what changes, compressed, and disconnects while its tab is hidden.
+  Timon, when shared, uses the same allowance.
 
 ## Commands
 
