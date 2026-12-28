@@ -44,6 +44,13 @@ The page is read-only and has no login.
 This needs `ngrok` installed with your authtoken saved. It installs a service that starts on boot.
 To take the page offline: `sudo systemctl disable --now crudehouse-ngrok`.
 
+### Add a Timon tab
+
+[Timon](https://github.com/ai-timon/timon) is a separate program that runs AI coding agents on this machine. Once it is
+installed and reachable on a private address (its docs recommend Tailscale), set `TIMON_URL=https://...` in `.env` and
+run `sudo systemctl restart crudehouse-dashboard`. The tab opens Timon in a new browser tab. Do not publish Timon through
+ngrok: whoever signs in can run commands on this machine.
+
 **Anyone with the link can see the page.** They cannot change anything, and your Upstox token is
 never sent to it. Upstox's terms restrict sharing its market data, so do not publish the link.
 

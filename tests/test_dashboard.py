@@ -11,7 +11,7 @@ from contextlib import contextmanager
 
 import pytest
 
-from crudehouse.config import Settings
+from crudehouse.config import Settings, load_settings
 from crudehouse.dashboard import make_server, snapshot
 from crudehouse.paper import Trade
 from crudehouse.store import Store
@@ -59,8 +59,8 @@ def test_dashboard_cannot_change_the_database(path):
 
 
 @contextmanager
-def running(db):
-    server = make_server(Settings(token="secret", db_path=db, dashboard_port=0))
+def running(db, **settings):
+    server = make_server(Settings(token="secret", db_path=db, dashboard_port=0, **settings))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         yield f"http://127.0.0.1:{server.server_port}"
@@ -123,6 +123,15 @@ def test_live_stream_sends_all_then_only_changes(path, fast):
         store.set_state("trading agent", "Something new.", at(10))
         name, second = v.next()
         assert name == "state" and second["states"][0]["value"] == "Something new."
+        v.r.close()
+
+
+def test_timon_address_reaches_the_page(path, fast, tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("TIMON_URL=https://lab.example.ts.net\n")
+    with running(path, timon_url=load_settings(env).timon_url) as url:
+        v = Viewer(url + "/api/live")
+        assert v.next()[1]["timon_url"] == "https://lab.example.ts.net"
         v.r.close()
 
 
